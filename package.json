@@ -1,0 +1,30 @@
+{
+  "name": "opencode-veo",
+  "version": "1.0.0",
+  "description": "Generate 720p videos inside OpenCode using Google Veo via reverse-engineered Gemini",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": {
+    "opencode-veo": "./src/cli.js"
+  },
+  "scripts": {
+    "start": "node --max-http-header-size=65536 src/cli.js",
+    "mcp": "node --max-http-header-size=65536 src/cli.js mcp",
+    "test": "node --max-http-header-size=65536 test/test.js"
+  },
+  "dependencies": {
+    "gemini-unofficial-api": "file:../Gemini-Reverse-No-Login"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "mcp",
+    "mcp-server",
+    "veo",
+    "google-veo",
+    "video-generation",
+    "gemini"
+  ],
+  "author": "etrnkz",
+  "license": "MIT"
+}
