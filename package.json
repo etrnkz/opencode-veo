@@ -13,7 +13,7 @@
     "test": "node --max-http-header-size=65536 test/test.js"
   },
   "dependencies": {
-    "gemini-unofficial-api": "file:../Gemini-Reverse-No-Login"
+    "@etrnkz/gemini-api": "file:../Gemini-Reverse-No-Login"
   },
   "keywords": [
     "opencode",

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import { GeminiClient, VIDEO_MODEL } from 'gemini-unofficial-api';
+import { GeminiClient, VIDEO_MODEL } from '@etrnkz/gemini-api';
 
 export class VeoClient {
   constructor(options = {}) {
