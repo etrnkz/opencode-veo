@@ -14,12 +14,39 @@ const DOWNLOAD_TIMEOUT_MS = 600_000;
 
 function resolveCookiesPath(specified) {
   if (specified === false) return false;
-  if (specified && fs.existsSync(specified)) return specified;
+  if (typeof specified === 'string' && specified.length > 0) {
+    if (!fs.existsSync(specified)) {
+      throw new Error(`Cookies file not found: ${specified}`);
+    }
+    return specified;
+  }
   for (const getPath of COOKIE_PATHS) {
     const candidate = getPath();
     if (fs.existsSync(candidate)) return candidate;
   }
   return 'cookies.json';
+}
+
+function assertNonEmptyString(value, field) {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new Error(`Invalid or missing ${field}`);
+  }
+  return value.trim();
+}
+
+function assertPositiveSeconds(value, field) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(`Invalid ${field}: expected a positive number`);
+  }
+  return value;
+}
+
+function normalizeError(err) {
+  const msg = err?.message || String(err);
+  if (/login|cookie/i.test(msg) && /login\(cookie\)/i.test(msg)) {
+    return new Error('Authentication required. Add cookies.json or set VEO_COOKIE.');
+  }
+  return err instanceof Error ? err : new Error(msg);
 }
 
 export class VeoClient {
@@ -55,7 +82,7 @@ export class VeoClient {
     let savedPath = null;
     let fileSize = 0;
 
-    if (res.ready && res.videos.length > 0 && destPath) {
+    if (res.ready && res.videos?.length > 0 && destPath) {
       savedPath = await this.gemini.downloadVideo(res.videos[0], path.resolve(destPath), {
         timeout: DOWNLOAD_TIMEOUT_MS,
       });
@@ -68,35 +95,46 @@ export class VeoClient {
       ready: res.ready,
       chatId: res.chatId,
       text: res.text,
-      videos: res.videos,
+      videos: res.videos || [],
       savedPath,
       fileSize,
     };
   }
 
   async generate({ prompt, destPath = 'generated_video.mp4', timeout = 900, interval = 15, account } = {}) {
-    if (!prompt) throw new Error('Missing prompt');
+    const cleanPrompt = assertNonEmptyString(prompt, 'prompt');
+    const timeoutSec = assertPositiveSeconds(timeout, 'timeout');
+    const intervalSec = assertPositiveSeconds(interval, 'interval');
+
     if (account !== undefined && account !== null) {
       this.gemini.useAccount(account);
     }
 
-    const res = await this.gemini.generateVideo(prompt, {
-      model: VIDEO_MODEL,
-      timeout: timeout * 1000,
-      interval: interval * 1000,
-    });
-
-    return this._finalize(res, destPath);
+    try {
+      const res = await this.gemini.generateVideo(cleanPrompt, {
+        model: VIDEO_MODEL,
+        timeout: timeoutSec * 1000,
+        interval: intervalSec * 1000,
+      });
+      return await this._finalize(res, destPath);
+    } catch (err) {
+      throw normalizeError(err);
+    }
   }
 
   async poll({ chatId, destPath = 'generated_video.mp4', timeout = 600, interval = 15 } = {}) {
-    if (!chatId) throw new Error('Missing chatId');
+    const cleanChatId = assertNonEmptyString(chatId, 'chatId');
+    const timeoutSec = assertPositiveSeconds(timeout, 'timeout');
+    const intervalSec = assertPositiveSeconds(interval, 'interval');
 
-    const res = await this.gemini.waitForVideo(chatId, {
-      timeout: timeout * 1000,
-      interval: interval * 1000,
-    });
-
-    return this._finalize(res, destPath);
+    try {
+      const res = await this.gemini.waitForVideo(cleanChatId, {
+        timeout: timeoutSec * 1000,
+        interval: intervalSec * 1000,
+      });
+      return await this._finalize(res, destPath);
+    } catch (err) {
+      throw normalizeError(err);
+    }
   }
 }

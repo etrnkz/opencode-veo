@@ -1,6 +1,6 @@
 # opencode-veo
 
-Generate 720p 24fps MP4 videos with audio inside OpenCode using Google Veo via [`@etrnkz/gemini-api`](https://www.npmjs.com/package/@etrnkz/gemini-api).
+Generate 720p 24fps MP4 videos with audio inside OpenCode using Google Veo via the reverse-engineered [`@etrnkz/gemini-api`](https://www.npmjs.com/package/@etrnkz/gemini-api) client. Typical render time: 2–4 minutes.
 
 [Quick Start](./docs/quick-start.md) · [Auth](./docs/auth.md) · [Tools](./docs/tools.md) · [Files](./docs/files.md)
 

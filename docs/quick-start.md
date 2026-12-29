@@ -2,6 +2,8 @@
 
 [← Back to README](../README.md)
 
+> **Note:** Google Gemini cookies can be large. If Node rejects headers, set `NODE_OPTIONS=--max-http-header-size=65536`.
+
 ## OpenCode Plugin
 
 Add to `opencode.json`:
@@ -22,7 +24,10 @@ Compatible with Claude Desktop, Cursor, OpenCode, and any stdio MCP client:
   "mcpServers": {
     "veo": {
       "command": "npx",
-      "args": ["-y", "@etrnkz/opencode-veo", "mcp"]
+      "args": ["-y", "@etrnkz/opencode-veo", "mcp"],
+      "env": {
+        "NODE_OPTIONS": "--max-http-header-size=65536"
+      }
     }
   }
 }
@@ -32,11 +37,15 @@ Compatible with Claude Desktop, Cursor, OpenCode, and any stdio MCP client:
 
 ```bash
 # Generate a video
-npx @etrnkz/opencode-veo "A red sports car on a coastal highway at sunset" -o car.mp4
+npx @etrnkz/opencode-veo "A red sports car on a coastal highway at sunset" -o car.mp4 -t 900 -a main
 
 # Poll an existing job
-npx @etrnkz/opencode-veo --poll <chatId> -o car.mp4
+npx @etrnkz/opencode-veo --poll <chatId> -o car.mp4 -t 600
 
 # List loaded accounts
 npx @etrnkz/opencode-veo --list-accounts
+
+# Help / version
+npx @etrnkz/opencode-veo --help
+npx @etrnkz/opencode-veo --version
 ```

@@ -38,16 +38,18 @@ export const VEO_TOOLS = [
   },
   {
     name: 'veo_switch_account',
-    description: 'Switch the active Google account by name or index.',
+    description: 'Switch the active Google account by name or index (e.g. "main" or "0").',
     parameters: {
       type: 'object',
       properties: {
-        account: { type: 'string', description: 'Account name or numeric index' },
+        account: { type: 'string', description: 'Account name or index string' },
       },
       required: ['account'],
     },
   },
 ];
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 const formatResult = (heading, res) => {
   const lines = [heading, `Chat ID: ${res.chatId}`];
@@ -60,10 +62,13 @@ const formatResult = (heading, res) => {
 };
 
 export async function executeVeoTool(client, name, args = {}) {
+  if (!isPlainObject(args)) {
+    throw new Error('Invalid arguments: expected an object');
+  }
+
   switch (name) {
     case 'veo_generate_video': {
       const { prompt, destPath = 'generated_video.mp4', timeout = 900, account } = args;
-      if (!prompt) throw new Error('Missing required argument: prompt');
       const res = await client.generate({ prompt, destPath, timeout, account });
       if (!res.ready) {
         return `Rendering. Chat ID: ${res.chatId}${res.text ? `\n${res.text}` : ''}`;
@@ -73,7 +78,6 @@ export async function executeVeoTool(client, name, args = {}) {
 
     case 'veo_poll_video': {
       const { chatId, destPath = 'generated_video.mp4', timeout = 600 } = args;
-      if (!chatId) throw new Error('Missing required argument: chatId');
       const res = await client.poll({ chatId, destPath, timeout });
       if (!res.ready) {
         return `Still rendering. Chat ID: ${res.chatId}${res.text ? `\n${res.text}` : ''}`;
@@ -86,8 +90,8 @@ export async function executeVeoTool(client, name, args = {}) {
 
     case 'veo_switch_account': {
       const { account } = args;
-      if (account === undefined || account === null) {
-        throw new Error('Missing required argument: account');
+      if (account === undefined || account === null || String(account).trim() === '') {
+        throw new Error('Invalid or missing account');
       }
       return `Switched active account to: ${client.useAccount(account).name}`;
     }
@@ -117,10 +121,24 @@ export function createMcpHandler(options = {}) {
   }));
 
   return async function handleMessage(message) {
-    if (!message || typeof message !== 'object') return null;
-    const { id, method, params } = message;
+    if (!isPlainObject(message)) {
+      return {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: 'Invalid Request' },
+      };
+    }
 
+    const { id, method, params } = message;
     if (id === undefined || id === null) return null;
+
+    if (typeof method !== 'string') {
+      return {
+        jsonrpc: '2.0',
+        id,
+        error: { code: -32600, message: 'Invalid Request: missing method' },
+      };
+    }
 
     switch (method) {
       case 'initialize':
@@ -141,9 +159,23 @@ export function createMcpHandler(options = {}) {
         return { jsonrpc: '2.0', id, result: { tools: mcpTools } };
 
       case 'tools/call': {
-        const { name, arguments: args = {} } = params || {};
+        if (!isPlainObject(params) || typeof params.name !== 'string' || !params.name.trim()) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32602, message: 'Invalid params: expected { name, arguments? }' },
+          };
+        }
+        const toolArgs = params.arguments === undefined ? {} : params.arguments;
+        if (!isPlainObject(toolArgs)) {
+          return {
+            jsonrpc: '2.0',
+            id,
+            error: { code: -32602, message: 'Invalid params: arguments must be an object' },
+          };
+        }
         try {
-          const text = await executeVeoTool(veo, name, args);
+          const text = await executeVeoTool(veo, params.name, toolArgs);
           return {
             jsonrpc: '2.0',
             id,
@@ -171,19 +203,39 @@ export function createMcpHandler(options = {}) {
 export function startMcpServer(options = {}) {
   const handleMessage = createMcpHandler(options);
   const rl = readline.createInterface({ input: process.stdin, terminal: false });
+  let queue = Promise.resolve();
 
   process.stderr.write('[opencode-veo] MCP server running on stdio\n');
 
-  rl.on('line', async (line) => {
+  rl.on('line', (line) => {
     const trimmed = line.trim();
     if (!trimmed) return;
-    try {
-      const res = await handleMessage(JSON.parse(trimmed));
-      if (res) process.stdout.write(`${JSON.stringify(res)}\n`);
-    } catch (err) {
-      process.stderr.write(`[opencode-veo] Invalid JSON-RPC: ${err.message}\n`);
-    }
+
+    queue = queue.then(async () => {
+      let msg;
+      try {
+        msg = JSON.parse(trimmed);
+      } catch (err) {
+        process.stdout.write(
+          `${JSON.stringify({
+            jsonrpc: '2.0',
+            id: null,
+            error: { code: -32700, message: `Parse error: ${err.message}` },
+          })}\n`
+        );
+        return;
+      }
+
+      try {
+        const res = await handleMessage(msg);
+        if (res) process.stdout.write(`${JSON.stringify(res)}\n`);
+      } catch (err) {
+        process.stderr.write(`[opencode-veo] Handler error: ${err.message}\n`);
+      }
+    });
   });
 
-  rl.on('close', () => process.exit(0));
+  rl.on('close', () => {
+    queue.finally(() => process.exit(0));
+  });
 }

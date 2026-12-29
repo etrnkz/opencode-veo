@@ -21,11 +21,15 @@
   },
   "files": [
     "src",
+    "docs",
     ".opencode",
     "opencode.json",
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "keywords": [
     "opencode",
     "opencode-plugin",
