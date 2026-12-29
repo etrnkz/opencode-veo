@@ -1,6 +1,21 @@
 #!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { VeoClient, startMcpServer } from './index.js';
+
+const hasHeaderFlag =
+  process.execArgv.some((a) => a.includes('max-http-header-size')) ||
+  (process.env.NODE_OPTIONS || '').includes('max-http-header-size') ||
+  process.env.OPENCODE_VEO_HEADER_SIZE_SET === '1';
+
+if (!hasHeaderFlag) {
+  const res = spawnSync(
+    process.execPath,
+    ['--max-http-header-size=65536', ...process.argv.slice(1)],
+    { stdio: 'inherit', env: { ...process.env, OPENCODE_VEO_HEADER_SIZE_SET: '1' } }
+  );
+  process.exit(res.status ?? 1);
+}
 
 const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
