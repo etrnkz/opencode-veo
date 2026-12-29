@@ -12,7 +12,3 @@ Generate 720p 24fps MP4 videos with audio inside OpenCode using Google Veo via t
 - **MCP Server**: Compatible with Claude Desktop, Cursor, OpenCode, and any MCP client over stdio.
 - **Agent Skill**: Provides the [`veo`](./.opencode/skills/veo/SKILL.md) skill with optimal video prompting conventions.
 - **Multi-Account & Auto-Rotation**: Automatically rotates through backup accounts if an account hits rate limits.
-
-## License
-
-[MIT](./LICENSE) © [etrnkz](https://github.com/etrnkz)
