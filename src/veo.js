@@ -1,41 +1,41 @@
-import fs from 'fs';
-import path from 'path';
-import os from 'os';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { GeminiClient, VIDEO_MODEL } from '@etrnkz/gemini-api';
+
+const COOKIE_PATHS = [
+  () => path.resolve('cookies.json'),
+  () => path.join(os.homedir(), '.config', 'opencode', 'cookies.json'),
+  () => path.join(os.homedir(), '.gemini', 'cookies.json'),
+  () => path.join(os.homedir(), 'cookies.json'),
+];
+
+const DOWNLOAD_TIMEOUT_MS = 600_000;
+
+function resolveCookiesPath(specified) {
+  if (specified === false) return false;
+  if (specified && fs.existsSync(specified)) return specified;
+  for (const getPath of COOKIE_PATHS) {
+    const candidate = getPath();
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return 'cookies.json';
+}
 
 export class VeoClient {
   constructor(options = {}) {
-    const cookiePath = this._resolveCookiesPath(options.cookiesFile);
     this.gemini = new GeminiClient({
       cookie: options.cookie || process.env.VEO_COOKIE || process.env.GEMINI_COOKIE || process.env.COOKIE,
-      cookiesFile: cookiePath,
+      cookiesFile: resolveCookiesPath(options.cookiesFile),
       autoRotate: options.autoRotate ?? true,
     });
-  }
-
-  _resolveCookiesPath(specifiedPath) {
-    if (specifiedPath === false) return false;
-    if (specifiedPath && fs.existsSync(specifiedPath)) return specifiedPath;
-
-    // Check common search paths
-    const candidates = [
-      path.resolve('cookies.json'),
-      path.join(os.homedir(), '.config', 'opencode', 'cookies.json'),
-      path.join(os.homedir(), '.gemini', 'cookies.json'),
-      path.join(os.homedir(), 'cookies.json'),
-    ];
-
-    for (const c of candidates) {
-      if (fs.existsSync(c)) return c;
-    }
-    return 'cookies.json';
   }
 
   get isLoggedIn() {
     return this.gemini.isLoggedIn;
   }
 
-  async init() {
+  init() {
     return this.gemini.init();
   }
 
@@ -51,25 +51,17 @@ export class VeoClient {
     return this.gemini.rotateAccount();
   }
 
-  async generate({ prompt, destPath = 'generated_video.mp4', timeout = 900, interval = 15, account } = {}) {
-    if (!prompt) throw new Error('Missing required prompt for video generation');
-    if (account !== undefined && account !== null) {
-      this.gemini.useAccount(account);
-    }
-
-    const res = await this.gemini.generateVideo(prompt, {
-      model: VIDEO_MODEL,
-      timeout: timeout * 1000,
-      interval: interval * 1000,
-    });
-
+  async _finalize(res, destPath) {
     let savedPath = null;
     let fileSize = 0;
 
     if (res.ready && res.videos.length > 0 && destPath) {
-      const resolved = path.resolve(destPath);
-      savedPath = await this.gemini.downloadVideo(res.videos[0], resolved, { timeout: 600000 });
-      fileSize = fs.existsSync(savedPath) ? fs.statSync(savedPath).size : 0;
+      savedPath = await this.gemini.downloadVideo(res.videos[0], path.resolve(destPath), {
+        timeout: DOWNLOAD_TIMEOUT_MS,
+      });
+      if (savedPath && fs.existsSync(savedPath)) {
+        fileSize = fs.statSync(savedPath).size;
+      }
     }
 
     return {
@@ -82,30 +74,29 @@ export class VeoClient {
     };
   }
 
+  async generate({ prompt, destPath = 'generated_video.mp4', timeout = 900, interval = 15, account } = {}) {
+    if (!prompt) throw new Error('Missing prompt');
+    if (account !== undefined && account !== null) {
+      this.gemini.useAccount(account);
+    }
+
+    const res = await this.gemini.generateVideo(prompt, {
+      model: VIDEO_MODEL,
+      timeout: timeout * 1000,
+      interval: interval * 1000,
+    });
+
+    return this._finalize(res, destPath);
+  }
+
   async poll({ chatId, destPath = 'generated_video.mp4', timeout = 600, interval = 15 } = {}) {
-    if (!chatId) throw new Error('Missing required chatId');
+    if (!chatId) throw new Error('Missing chatId');
 
     const res = await this.gemini.waitForVideo(chatId, {
       timeout: timeout * 1000,
       interval: interval * 1000,
     });
 
-    let savedPath = null;
-    let fileSize = 0;
-
-    if (res.ready && res.videos.length > 0 && destPath) {
-      const resolved = path.resolve(destPath);
-      savedPath = await this.gemini.downloadVideo(res.videos[0], resolved, { timeout: 600000 });
-      fileSize = fs.existsSync(savedPath) ? fs.statSync(savedPath).size : 0;
-    }
-
-    return {
-      ready: res.ready,
-      chatId: res.chatId,
-      text: res.text,
-      videos: res.videos,
-      savedPath,
-      fileSize,
-    };
+    return this._finalize(res, destPath);
   }
 }

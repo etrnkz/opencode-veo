@@ -1,49 +1,55 @@
 #!/usr/bin/env node
-import path from 'path';
 import { VeoClient, startMcpServer } from './index.js';
 
 const args = process.argv.slice(2);
 
+const usage = () => {
+  console.log('Usage: opencode-veo "<prompt>" [-o output.mp4]');
+  console.log('       opencode-veo --poll <chatId> [-o output.mp4]');
+  console.log('       opencode-veo --list-accounts');
+  console.log('       opencode-veo mcp');
+};
+
 if (args[0] === 'mcp' || args.includes('--mcp')) {
   startMcpServer();
 } else if (args.includes('--list-accounts')) {
-  const veo = new VeoClient();
-  console.log(JSON.stringify(veo.listAccounts(), null, 2));
+  console.log(JSON.stringify(new VeoClient().listAccounts(), null, 2));
 } else {
   let destPath = 'generated_video.mp4';
-  let promptParts = [];
+  let pollId = null;
+  const promptParts = [];
 
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '-o' || args[i] === '--output') {
-      destPath = args[++i] || destPath;
+    const arg = args[i];
+    if ((arg === '-o' || arg === '--output') && args[i + 1]) {
+      destPath = args[++i];
+    } else if (arg === '--poll' && args[i + 1]) {
+      pollId = args[++i];
     } else {
-      promptParts.push(args[i]);
+      promptParts.push(arg);
     }
   }
 
   const prompt = promptParts.join(' ').trim();
-  if (!prompt) {
-    console.log('Usage: opencode-veo "<video description>" [-o output.mp4]');
-    console.log('       opencode-veo mcp');
-    console.log('       opencode-veo --list-accounts');
+  if (!pollId && !prompt) {
+    usage();
     process.exit(0);
   }
 
-  console.log(`Prompt: "${prompt}"`);
-  console.log(`Output: ${destPath}`);
-  console.log('Connecting to Google Veo via Gemini...\n');
-
   const veo = new VeoClient();
   try {
-    const res = await veo.generate({ prompt, destPath });
+    const res = pollId
+      ? await veo.poll({ chatId: pollId, destPath })
+      : await veo.generate({ prompt, destPath });
+
     if (res.ready) {
-      console.log(`\nSuccess! Video saved to: ${res.savedPath} (${res.fileSize} bytes)`);
+      console.log(`Saved: ${res.savedPath} (${res.fileSize} bytes)`);
     } else {
-      console.log(`\nVideo generation queued. Chat ID: ${res.chatId}`);
-      console.log('Use: opencode-veo --poll ' + res.chatId);
+      console.log(`Queued. Chat ID: ${res.chatId}`);
+      console.log(`Poll: opencode-veo --poll ${res.chatId}`);
     }
   } catch (err) {
-    console.error('Error generating video:', err.message);
+    console.error(`Error: ${err.message}`);
     process.exit(1);
   }
 }
