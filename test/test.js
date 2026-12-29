@@ -40,6 +40,8 @@ await assert.rejects(() => veo.generate({ prompt: '   ' }), /Invalid or missing 
 await assert.rejects(() => veo.generate({ prompt: 123 }), /Invalid or missing prompt/);
 await assert.rejects(() => veo.generate({ prompt: 'cat', timeout: -1 }), /Invalid timeout/);
 await assert.rejects(() => veo.generate({ prompt: 'cat', timeout: 1e308 }), /Invalid timeout/);
+await assert.rejects(() => veo.generate({ prompt: 'cat', timeout: 2_147_484 }), /Invalid timeout/);
+await assert.rejects(() => veo.generate({ prompt: 'cat', account: '' }), /Invalid or missing account/);
 await assert.rejects(() => veo.generate({ prompt: 'cat', account: 'main' }), /cookies\.json|VEO_COOKIE/);
 await assert.rejects(() => veo.poll({ chatId: '   ' }), /Invalid or missing chatId/);
 await assert.rejects(() => veo.generate({ prompt: 'cat' }), /cookies\.json|VEO_COOKIE/);
@@ -100,6 +102,7 @@ assert.equal((await handler({ jsonrpc: '2.0', id: 6, method: 'unknown/method' })
 assert.equal((await handler('bad')).error.code, -32600);
 assert.equal((await handler([])).error.code, -32600);
 assert.equal((await handler({ jsonrpc: '1.0', id: 9, method: 'ping' })).error.code, -32600);
+assert.equal((await handler({ jsonrpc: '2.0', id: null, method: 'ping' })).error.code, -32600);
 assert.equal((await handler({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: null })).error.code, -32602);
 assert.equal(
   (await handler({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'veo_generate_video', arguments: null } }))
@@ -136,6 +139,14 @@ assert.match(runCli(['-t', '1e308', 'prompt']).stderr, /Invalid timeout/);
 assert.equal(runCli(['--poll', 'c_123', 'extra']).status, 1);
 assert.equal(runCli(['mcp', '--help']).status, 0);
 assert.equal(runCli(['mcp', 'extra']).status, 1);
+assert.equal(runCli(['--mcp', 'extra']).status, 1);
+assert.equal(runCli(['--list-accounts', 'extra']).status, 1);
+assert.equal(runCli(['--version', 'extra']).status, 1);
+assert.equal(runCli(['-o', 'out.mp4']).status, 1);
+assert.equal(runCli(['--poll', 'c_1', '--poll', 'c_2']).status, 1);
+assert.equal(runCli(['--timeout=bad', 'cat']).status, 1);
+assert.equal(runCli(['-t', '0x10', 'cat']).status, 1);
+assert.equal(runCli(['-t', '2147484', 'cat']).status, 1);
 assert.equal(runCli(['-a', '', 'cat']).status, 1);
 assert.equal(runCli(['--list-accounts']).status, 0);
 

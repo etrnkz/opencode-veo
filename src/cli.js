@@ -4,6 +4,7 @@ import { VeoClient, startMcpServer } from './index.js';
 
 const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
+const MAX_TIMEOUT_SEC = Math.floor(2_147_483_647 / 1000);
 
 const usage = (stream = console.log) => {
   stream('Usage: opencode-veo "<prompt>" [-o output.mp4] [-t seconds] [-a account]');
@@ -13,17 +14,29 @@ const usage = (stream = console.log) => {
   stream('       opencode-veo --help | --version');
 };
 
-const readValue = (args, i, flag, allowLeadingDash = false) => {
-  const next = args[i + 1];
+const readValue = (args, i, flag, inlineValue, allowLeadingDash = false) => {
+  const next = inlineValue !== undefined ? inlineValue : args[i + 1];
   if (next === undefined || next.trim() === '' || (!allowLeadingDash && next.startsWith('-'))) {
     throw new Error(`Missing value for ${flag}`);
   }
-  return next;
+  return { value: next, consumed: inlineValue === undefined ? 1 : 0 };
+};
+
+const parseTimeout = (raw) => {
+  if (!/^-?\d+(\.\d+)?$/.test(raw.trim())) {
+    throw new Error(`Invalid timeout: ${raw}`);
+  }
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num <= 0 || num > MAX_TIMEOUT_SEC) {
+    throw new Error(`Invalid timeout: ${raw} (must be > 0 and <= ${MAX_TIMEOUT_SEC})`);
+  }
+  return num;
 };
 
 function parseArgs(args) {
   const opts = { destPath: 'generated_video.mp4', pollId: null, timeout: undefined, account: undefined };
   const promptParts = [];
+  let hasActionFlag = false;
   let stopFlags = false;
 
   for (let i = 0; i < args.length; i++) {
@@ -34,27 +47,48 @@ function parseArgs(args) {
     }
     if (arg === '--') {
       stopFlags = true;
-    } else if (arg === '-h' || arg === '--help') {
+      continue;
+    }
+
+    let flag = arg;
+    let inlineValue;
+    if (arg.startsWith('--') && arg.includes('=')) {
+      const eq = arg.indexOf('=');
+      flag = arg.slice(0, eq);
+      inlineValue = arg.slice(eq + 1);
+    }
+
+    if (flag === '-h' || flag === '--help') {
       return { action: 'help' };
-    } else if (arg === '-v' || arg === '--version') {
+    } else if (flag === '-v' || flag === '--version') {
+      if (args.length > 1) throw new Error(`Unexpected argument for ${flag}`);
       return { action: 'version' };
-    } else if (arg === '--list-accounts') {
+    } else if (flag === '--list-accounts') {
+      if (args.length > 1) throw new Error(`Unexpected argument for ${flag}`);
       return { action: 'list' };
-    } else if (arg === '--mcp') {
+    } else if (flag === '--mcp') {
+      if (args.length > 1) throw new Error(`Unexpected argument for ${flag}`);
       return { action: 'mcp' };
-    } else if (arg === '-o' || arg === '--output') {
-      opts.destPath = readValue(args, i++, arg);
-    } else if (arg === '--poll') {
-      opts.pollId = readValue(args, i++, arg);
-    } else if (arg === '-t' || arg === '--timeout') {
-      const raw = readValue(args, i++, arg, true);
-      const num = Number(raw);
-      if (!Number.isFinite(num) || num <= 0 || !Number.isFinite(num * 1000)) {
-        throw new Error(`Invalid timeout: ${raw}`);
-      }
-      opts.timeout = num;
-    } else if (arg === '-a' || arg === '--account') {
-      opts.account = readValue(args, i++, arg);
+    } else if (flag === '-o' || flag === '--output') {
+      const r = readValue(args, i, flag, inlineValue);
+      opts.destPath = r.value;
+      i += r.consumed;
+      hasActionFlag = true;
+    } else if (flag === '--poll') {
+      if (opts.pollId) throw new Error('Duplicate --poll flag');
+      const r = readValue(args, i, flag, inlineValue);
+      opts.pollId = r.value;
+      i += r.consumed;
+    } else if (flag === '-t' || flag === '--timeout') {
+      const r = readValue(args, i, flag, inlineValue, true);
+      opts.timeout = parseTimeout(r.value);
+      i += r.consumed;
+      hasActionFlag = true;
+    } else if (flag === '-a' || flag === '--account') {
+      const r = readValue(args, i, flag, inlineValue);
+      opts.account = r.value;
+      i += r.consumed;
+      hasActionFlag = true;
     } else if (arg.startsWith('-')) {
       throw new Error(`Unknown flag: ${arg}`);
     } else {
@@ -68,7 +102,10 @@ function parseArgs(args) {
     return { action: 'poll', ...opts };
   }
   const prompt = promptParts.join(' ').trim();
-  if (!prompt) return { action: 'help' };
+  if (!prompt) {
+    if (hasActionFlag) throw new Error('Missing prompt');
+    return { action: 'help' };
+  }
   return { action: 'generate', prompt, ...opts };
 }
 

@@ -137,7 +137,14 @@ export function createMcpHandler(options = {}) {
     }
 
     const { id, method, params } = message;
-    if (id === undefined || id === null) return null;
+    if (id === undefined) return null;
+    if (id === null) {
+      return {
+        jsonrpc: '2.0',
+        id: null,
+        error: { code: -32600, message: 'Invalid Request: id must not be null' },
+      };
+    }
 
     if (typeof method !== 'string') {
       return {

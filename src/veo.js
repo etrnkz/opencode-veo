@@ -11,6 +11,7 @@ const COOKIE_PATHS = [
 ];
 
 const DOWNLOAD_TIMEOUT_MS = 600_000;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 function resolveCookiesPath(specified) {
   if (specified === false) return false;
@@ -35,15 +36,27 @@ function assertNonEmptyString(value, field) {
 }
 
 function assertPositiveSeconds(value, field) {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || !Number.isFinite(value * 1000)) {
-    throw new Error(`Invalid ${field}: expected a positive number`);
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    value * 1000 > MAX_TIMEOUT_MS
+  ) {
+    throw new Error(`Invalid ${field}: expected a positive number <= ${Math.floor(MAX_TIMEOUT_MS / 1000)}`);
+  }
+  return value;
+}
+
+function assertAccount(value) {
+  if ((typeof value !== 'string' && typeof value !== 'number') || String(value).trim() === '') {
+    throw new Error('Invalid or missing account');
   }
   return value;
 }
 
 function normalizeError(err) {
   const msg = err?.message || String(err);
-  if (/login|cookie/i.test(msg) && /login\(cookie\)/i.test(msg)) {
+  if (/login\(cookie\)/i.test(msg)) {
     return new Error('Authentication required. Add cookies.json or set VEO_COOKIE.');
   }
   return err instanceof Error ? err : new Error(msg);
@@ -107,6 +120,7 @@ export class VeoClient {
     const intervalSec = assertPositiveSeconds(interval, 'interval');
 
     if (account !== undefined && account !== null) {
+      assertAccount(account);
       if (this.gemini.listAccounts().length === 0) {
         throw new Error('Authentication required. Add cookies.json or set VEO_COOKIE.');
       }
