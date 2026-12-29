@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { VeoClient, startMcpServer } from './index.js';
 
 const hasHeaderFlag =
   process.execArgv.some((a) => a.includes('max-http-header-size')) ||
@@ -16,6 +15,8 @@ if (!hasHeaderFlag) {
   );
   process.exit(res.status ?? 1);
 }
+
+const { VeoClient, startMcpServer } = await import('./index.js');
 
 const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
@@ -155,10 +156,15 @@ if (rawArgs[0] === 'mcp') {
   } else if (cmd.action === 'mcp') {
     startMcpServer();
   } else if (cmd.action === 'list') {
-    console.log(JSON.stringify(new VeoClient().listAccounts(), null, 2));
-  } else {
-    const veo = new VeoClient();
     try {
+      console.log(JSON.stringify(new VeoClient().listAccounts(), null, 2));
+    } catch (err) {
+      console.error(`Error: ${err.message}`);
+      process.exit(1);
+    }
+  } else {
+    try {
+      const veo = new VeoClient();
       const res =
         cmd.action === 'poll'
           ? await veo.poll({ chatId: cmd.pollId, destPath: cmd.destPath, timeout: cmd.timeout })

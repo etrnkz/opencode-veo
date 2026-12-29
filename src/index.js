@@ -100,6 +100,9 @@ export async function executeVeoTool(client, name, args = {}) {
       ) {
         throw new Error('Invalid or missing account');
       }
+      if (client.listAccounts().length === 0) {
+        throw new Error('Authentication required. Add cookies.json or set VEO_COOKIE.');
+      }
       return `Switched active account to: ${client.useAccount(account).name}`;
     }
 
