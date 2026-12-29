@@ -1,70 +1,44 @@
 # opencode-veo
 
-> Generate 720p 24fps videos inside OpenCode using Google Veo.
+Generate 720p 24fps MP4 videos with audio inside OpenCode using Google Veo via [`@etrnkz/gemini-api`](https://www.npmjs.com/package/@etrnkz/gemini-api).
 
-`opencode-veo` brings Google Veo video generation to OpenCode as a native plugin, an MCP tool, and an agent skill. It handles the full generation lifecycle: prompt submission, asynchronous queue polling, and automatic MP4 download.
+[Usage](#usage) · [Auth](#auth) · [Tools](#tools) · [Files](#files)
 
----
+## Usage
 
-## Features
-
-- **Google Veo Video Generation**: Outputs 720p, 24fps MP4 video with native audio.
-- **Full Automation**: Submits the prompt, monitors the asynchronous generation job, and downloads the finished video.
-- **OpenCode Native Plugin**: Zero-configuration discovery via `opencode.json` and `.opencode/plugins/`.
-- **MCP Server**: Compatible with Claude Desktop, Cursor, OpenCode, and any MCP client over stdio.
-- **Agent Skill**: Provides the `veo` skill with optimal video prompting conventions.
-- **Multi-Account & Auto-Rotation**: Automatically rotates through backup accounts if an account hits rate limits.
-
----
-
-## Quick Start
-
-### Option 1: OpenCode Plugin
-
-Add to your project's `opencode.json`:
+**OpenCode plugin** — add to [`opencode.json`](./opencode.json):
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
-  "plugin": [
-    "opencode-veo"
-  ]
+  "plugin": ["@etrnkz/opencode-veo"]
 }
 ```
 
-Now any OpenCode agent can call `veo_generate_video` to generate videos directly in your session!
-
-### Option 2: MCP Server (Claude Desktop / Cursor / OpenCode)
-
-Add to your MCP configuration:
+**MCP server** (Claude Desktop, Cursor, OpenCode):
 
 ```json
 {
   "mcpServers": {
     "veo": {
       "command": "npx",
-      "args": ["-y", "opencode-veo", "mcp"]
+      "args": ["-y", "@etrnkz/opencode-veo", "mcp"]
     }
   }
 }
 ```
 
-### Option 3: Command Line
+**CLI**:
 
 ```bash
-# Generate a video and save to disk
-npx opencode-veo "A red sports car driving along a coastal highway at sunset, cinematic 4k" -o car.mp4
+npx @etrnkz/opencode-veo "A red sports car on a coastal highway at sunset" -o car.mp4
 ```
 
----
+## Auth
 
-## Setup & Authentication
+Requires a Google account with Gemini Pro / Advanced access.
 
-Google Veo requires an authenticated Google account with Gemini Pro / Advanced access.
-
-### Method 1: `cookies.json`
-
-Save your cookies in `cookies.json` (either in your workspace root or in `~/.config/opencode/cookies.json` for global access):
+- **`cookies.json`** in your workspace root or `~/.config/opencode/cookies.json`:
 
 ```json
 {
@@ -73,7 +47,7 @@ Save your cookies in `cookies.json` (either in your workspace root or in `~/.con
 }
 ```
 
-Multi-account format:
+  Multi-account rotation:
 
 ```json
 {
@@ -84,25 +58,23 @@ Multi-account format:
 }
 ```
 
-### Method 2: Environment Variable
-
-```bash
-export VEO_COOKIE="__Secure-1PSID=...; __Secure-1PSIDTS=..."
-```
-
----
+- **Env var**: `export VEO_COOKIE="__Secure-1PSID=...; __Secure-1PSIDTS=..."`
 
 ## Tools
 
-| Tool | Parameters | Description |
+| Tool | Args | Action |
 |---|---|---|
-| `veo_generate_video` | `prompt` (string), `destPath` (string), `timeout` (number), `account` (string) | Triggers Veo generation, polls until rendering is complete, downloads the MP4, and returns the file path |
-| `veo_poll_video` | `chatId` (string), `destPath` (string), `timeout` (number) | Polls an in-progress generation session by chat ID and downloads when ready |
-| `veo_list_accounts` | none | Lists loaded Google accounts and active status |
-| `veo_switch_account` | `account` (string) | Switches the active Google account on the fly |
+| `veo_generate_video` | `prompt`, `destPath`, `timeout`, `account` | Generate, poll, and download MP4 |
+| `veo_poll_video` | `chatId`, `destPath`, `timeout` | Poll an existing job and download |
+| `veo_list_accounts` | — | List loaded accounts |
+| `veo_switch_account` | `account` | Switch active account |
 
----
+## Files
+
+- [CLI](./src/cli.js) · [Entry](./src/index.js) · [Core](./src/veo.js)
+- [Plugin](./.opencode/plugins/veo.js) · [Skill](./.opencode/skills/veo/SKILL.md)
+- [Tests](./test/test.js)
 
 ## License
 
-MIT &copy; [etrnkz](https://github.com/etrnkz)
+[MIT](./LICENSE) © [etrnkz](https://github.com/etrnkz)
