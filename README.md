@@ -2,78 +2,16 @@
 
 Generate 720p 24fps MP4 videos with audio inside OpenCode using Google Veo via [`@etrnkz/gemini-api`](https://www.npmjs.com/package/@etrnkz/gemini-api).
 
-[Usage](#usage) · [Auth](#auth) · [Tools](#tools) · [Files](#files)
+[Quick Start](./docs/quick-start.md) · [Auth](./docs/auth.md) · [Tools](./docs/tools.md) · [Files](./docs/files.md)
 
-## Usage
+## Features
 
-**OpenCode plugin** — add to [`opencode.json`](./opencode.json):
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "plugin": ["@etrnkz/opencode-veo"]
-}
-```
-
-**MCP server** (Claude Desktop, Cursor, OpenCode):
-
-```json
-{
-  "mcpServers": {
-    "veo": {
-      "command": "npx",
-      "args": ["-y", "@etrnkz/opencode-veo", "mcp"]
-    }
-  }
-}
-```
-
-**CLI**:
-
-```bash
-npx @etrnkz/opencode-veo "A red sports car on a coastal highway at sunset" -o car.mp4
-```
-
-## Auth
-
-Requires a Google account with Gemini Pro / Advanced access.
-
-- **`cookies.json`** in your workspace root or `~/.config/opencode/cookies.json`:
-
-```json
-{
-  "__Secure-1PSID": "...",
-  "__Secure-1PSIDTS": "..."
-}
-```
-
-  Multi-account rotation:
-
-```json
-{
-  "accounts": [
-    { "name": "main", "__Secure-1PSID": "...", "__Secure-1PSIDTS": "..." },
-    { "name": "backup", "__Secure-1PSID": "...", "__Secure-1PSIDTS": "..." }
-  ]
-}
-```
-
-- **Env var**: `export VEO_COOKIE="__Secure-1PSID=...; __Secure-1PSIDTS=..."`
-
-## Tools
-
-| Tool | Args | Action |
-|---|---|---|
-| `veo_generate_video` | `prompt`, `destPath`, `timeout`, `account` | Generate, poll, and download MP4 |
-| `veo_poll_video` | `chatId`, `destPath`, `timeout` | Poll an existing job and download |
-| `veo_list_accounts` | — | List loaded accounts |
-| `veo_switch_account` | `account` | Switch active account |
-
-## Files
-
-- [CLI](./src/cli.js) · [Entry](./src/index.js) · [Core](./src/veo.js)
-- [Plugin](./.opencode/plugins/veo.js) · [Skill](./.opencode/skills/veo/SKILL.md)
-- [Tests](./test/test.js)
+- **Google Veo Video Generation**: Outputs 720p, 24fps MP4 video with native audio.
+- **Full Automation**: Submits the prompt, monitors the asynchronous generation job, and downloads the finished video.
+- **OpenCode Native Plugin**: Zero-configuration discovery via [`opencode.json`](./opencode.json) and [`.opencode/plugins/`](./.opencode/plugins/).
+- **MCP Server**: Compatible with Claude Desktop, Cursor, OpenCode, and any MCP client over stdio.
+- **Agent Skill**: Provides the [`veo`](./.opencode/skills/veo/SKILL.md) skill with optimal video prompting conventions.
+- **Multi-Account & Auto-Rotation**: Automatically rotates through backup accounts if an account hits rate limits.
 
 ## License
 
