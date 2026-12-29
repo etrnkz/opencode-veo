@@ -21,11 +21,11 @@ Generate videos using Google's Veo model through Gemini.
 - **Duration**: Mention "4 seconds" or "5 seconds".
 
 ## Authentication
-Save Google cookies in `cookies.json` in the project or in `~/.config/opencode/cookies.json`:
+Save Google cookies in `./cookies.json`, `~/.config/opencode/cookies.json`, `~/.gemini/cookies.json`, or `~/cookies.json`:
 ```json
 {
   "__Secure-1PSID": "...",
   "__Secure-1PSIDTS": "..."
 }
 ```
-Or set the `VEO_COOKIE` or `GEMINI_COOKIE` environment variable.
+Or set `VEO_COOKIE`, `GEMINI_COOKIE`, or `COOKIE`.

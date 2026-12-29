@@ -35,7 +35,7 @@ function assertNonEmptyString(value, field) {
 }
 
 function assertPositiveSeconds(value, field) {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0 || !Number.isFinite(value * 1000)) {
     throw new Error(`Invalid ${field}: expected a positive number`);
   }
   return value;
@@ -107,6 +107,9 @@ export class VeoClient {
     const intervalSec = assertPositiveSeconds(interval, 'interval');
 
     if (account !== undefined && account !== null) {
+      if (this.gemini.listAccounts().length === 0) {
+        throw new Error('Authentication required. Add cookies.json or set VEO_COOKIE.');
+      }
       this.gemini.useAccount(account);
     }
 

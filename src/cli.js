@@ -5,17 +5,17 @@ import { VeoClient, startMcpServer } from './index.js';
 const require = createRequire(import.meta.url);
 const { version } = require('../package.json');
 
-const usage = () => {
-  console.log('Usage: opencode-veo "<prompt>" [-o output.mp4] [-t seconds] [-a account]');
-  console.log('       opencode-veo --poll <chatId> [-o output.mp4] [-t seconds]');
-  console.log('       opencode-veo --list-accounts');
-  console.log('       opencode-veo mcp');
-  console.log('       opencode-veo --help | --version');
+const usage = (stream = console.log) => {
+  stream('Usage: opencode-veo "<prompt>" [-o output.mp4] [-t seconds] [-a account]');
+  stream('       opencode-veo --poll <chatId> [-o output.mp4] [-t seconds]');
+  stream('       opencode-veo --list-accounts');
+  stream('       opencode-veo mcp');
+  stream('       opencode-veo --help | --version');
 };
 
-const readValue = (args, i, flag) => {
+const readValue = (args, i, flag, allowLeadingDash = false) => {
   const next = args[i + 1];
-  if (!next || next.startsWith('-')) {
+  if (next === undefined || next.trim() === '' || (!allowLeadingDash && next.startsWith('-'))) {
     throw new Error(`Missing value for ${flag}`);
   }
   return next;
@@ -47,9 +47,9 @@ function parseArgs(args) {
     } else if (arg === '--poll') {
       opts.pollId = readValue(args, i++, arg);
     } else if (arg === '-t' || arg === '--timeout') {
-      const raw = readValue(args, i++, arg);
+      const raw = readValue(args, i++, arg, true);
       const num = Number(raw);
-      if (!Number.isFinite(num) || num <= 0) {
+      if (!Number.isFinite(num) || num <= 0 || !Number.isFinite(num * 1000)) {
         throw new Error(`Invalid timeout: ${raw}`);
       }
       opts.timeout = num;
@@ -62,7 +62,11 @@ function parseArgs(args) {
     }
   }
 
-  if (opts.pollId) return { action: 'poll', ...opts };
+  if (opts.pollId) {
+    if (promptParts.length > 0) throw new Error('Cannot combine --poll with a prompt');
+    if (opts.account !== undefined) throw new Error('Cannot combine --poll with --account');
+    return { action: 'poll', ...opts };
+  }
   const prompt = promptParts.join(' ').trim();
   if (!prompt) return { action: 'help' };
   return { action: 'generate', prompt, ...opts };
@@ -70,14 +74,23 @@ function parseArgs(args) {
 
 const rawArgs = process.argv.slice(2);
 if (rawArgs[0] === 'mcp') {
-  startMcpServer();
+  if (rawArgs.length === 1) {
+    startMcpServer();
+  } else if (rawArgs.length === 2 && (rawArgs[1] === '--help' || rawArgs[1] === '-h')) {
+    usage();
+    process.exit(0);
+  } else {
+    console.error(`Error: Unexpected argument for mcp: ${rawArgs.slice(1).join(' ')}`);
+    usage(console.error);
+    process.exit(1);
+  }
 } else {
   let cmd;
   try {
     cmd = parseArgs(rawArgs);
   } catch (err) {
     console.error(`Error: ${err.message}`);
-    usage();
+    usage(console.error);
     process.exit(1);
   }
 

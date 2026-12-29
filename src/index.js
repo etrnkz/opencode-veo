@@ -1,5 +1,9 @@
+import { createRequire } from 'node:module';
 import readline from 'node:readline';
 import { VeoClient } from './veo.js';
+
+const require = createRequire(import.meta.url);
+const { version: PKG_VERSION } = require('../package.json');
 
 export { VeoClient };
 
@@ -90,7 +94,10 @@ export async function executeVeoTool(client, name, args = {}) {
 
     case 'veo_switch_account': {
       const { account } = args;
-      if (account === undefined || account === null || String(account).trim() === '') {
+      if (
+        (typeof account !== 'string' && typeof account !== 'number') ||
+        String(account).trim() === ''
+      ) {
         throw new Error('Invalid or missing account');
       }
       return `Switched active account to: ${client.useAccount(account).name}`;
@@ -121,10 +128,10 @@ export function createMcpHandler(options = {}) {
   }));
 
   return async function handleMessage(message) {
-    if (!isPlainObject(message)) {
+    if (!isPlainObject(message) || message.jsonrpc !== '2.0') {
       return {
         jsonrpc: '2.0',
-        id: null,
+        id: isPlainObject(message) && message.id !== undefined ? message.id : null,
         error: { code: -32600, message: 'Invalid Request' },
       };
     }
@@ -148,7 +155,7 @@ export function createMcpHandler(options = {}) {
           result: {
             protocolVersion: '2024-11-05',
             capabilities: { tools: {} },
-            serverInfo: { name: 'opencode-veo', version: '1.0.0' },
+            serverInfo: { name: 'opencode-veo', version: PKG_VERSION },
           },
         };
 

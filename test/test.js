@@ -39,10 +39,13 @@ assert.ok(Array.isArray(veo.listAccounts()));
 await assert.rejects(() => veo.generate({ prompt: '   ' }), /Invalid or missing prompt/);
 await assert.rejects(() => veo.generate({ prompt: 123 }), /Invalid or missing prompt/);
 await assert.rejects(() => veo.generate({ prompt: 'cat', timeout: -1 }), /Invalid timeout/);
+await assert.rejects(() => veo.generate({ prompt: 'cat', timeout: 1e308 }), /Invalid timeout/);
+await assert.rejects(() => veo.generate({ prompt: 'cat', account: 'main' }), /cookies\.json|VEO_COOKIE/);
 await assert.rejects(() => veo.poll({ chatId: '   ' }), /Invalid or missing chatId/);
 await assert.rejects(() => veo.generate({ prompt: 'cat' }), /cookies\.json|VEO_COOKIE/);
 await assert.rejects(() => executeVeoTool(veo, 'veo_generate_video', null), /expected an object/);
 await assert.rejects(() => executeVeoTool(veo, 'veo_switch_account', { account: '' }), /Invalid or missing account/);
+await assert.rejects(() => executeVeoTool(veo, 'veo_switch_account', { account: {} }), /Invalid or missing account/);
 
 // Mocked generate/poll/download happy path
 const tmpFile = path.join(os.tmpdir(), `opencode-veo-test-${Date.now()}.mp4`);
@@ -96,6 +99,7 @@ assert.equal(
 assert.equal((await handler({ jsonrpc: '2.0', id: 6, method: 'unknown/method' })).error.code, -32601);
 assert.equal((await handler('bad')).error.code, -32600);
 assert.equal((await handler([])).error.code, -32600);
+assert.equal((await handler({ jsonrpc: '1.0', id: 9, method: 'ping' })).error.code, -32600);
 assert.equal((await handler({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: null })).error.code, -32602);
 assert.equal(
   (await handler({ jsonrpc: '2.0', id: 8, method: 'tools/call', params: { name: 'veo_generate_video', arguments: null } }))
@@ -127,6 +131,12 @@ assert.equal(runCli(['--poll']).status, 1);
 assert.equal(runCli(['--poll', '-o', 'out.mp4']).status, 1);
 assert.equal(runCli(['-t', 'bad', 'prompt']).status, 1);
 assert.match(runCli(['-t', 'bad', 'prompt']).stderr, /Invalid timeout/);
+assert.match(runCli(['-t', '-5', 'prompt']).stderr, /Invalid timeout: -5/);
+assert.match(runCli(['-t', '1e308', 'prompt']).stderr, /Invalid timeout/);
+assert.equal(runCli(['--poll', 'c_123', 'extra']).status, 1);
+assert.equal(runCli(['mcp', '--help']).status, 0);
+assert.equal(runCli(['mcp', 'extra']).status, 1);
+assert.equal(runCli(['-a', '', 'cat']).status, 1);
 assert.equal(runCli(['--list-accounts']).status, 0);
 
 console.log('ok');
